@@ -29,6 +29,8 @@ import { useOutputHistory } from '@/renderer/extensions/linearMode/useOutputHist
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useDialogStore } from '@/stores/dialogStore'
+import { isModalOpen } from '@/utils/modalUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { outputs, allOutputs, selectFirstHistory, mayBeActiveWorkflowPending } =
@@ -36,6 +38,7 @@ const { outputs, allOutputs, selectFirstHistory, mayBeActiveWorkflowPending } =
 const { hasOutputs } = storeToRefs(useAppModeStore())
 const queueStore = useQueueStore()
 const store = useLinearOutputStore()
+const dialogStore = useDialogStore()
 const workflowStore = useWorkflowStore()
 
 const emit = defineEmits<{
@@ -252,6 +255,7 @@ useEventListener(
   'wheel',
   function (e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return
+    if (isModalOpen(dialogStore.dialogStack.length)) return
     e.preventDefault()
     e.stopPropagation()
 
@@ -294,7 +298,8 @@ useEventListener(document.body, 'keydown', (e: KeyboardEvent) => {
   if (
     !(e.key in keyHandlers) ||
     e.target instanceof HTMLTextAreaElement ||
-    e.target instanceof HTMLInputElement
+    e.target instanceof HTMLInputElement ||
+    isModalOpen(dialogStore.dialogStack.length)
   )
     return
 

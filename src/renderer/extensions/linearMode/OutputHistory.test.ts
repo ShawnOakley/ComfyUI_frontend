@@ -7,7 +7,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { RenderResult } from '@testing-library/vue'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import type { ComputedRef } from 'vue'
 import { computed, nextTick, ref } from 'vue'
 
@@ -755,6 +763,56 @@ describe('OutputHistory', () => {
       pressKey('ArrowRight')
       await nextTick()
       expect(useLinearOutputStore().selectedId).toBe('history:a1:0')
+    })
+  })
+
+  describe('while a modal dialog is open', () => {
+    it.for([
+      {
+        input: 'an arrow key',
+        event: () =>
+          new KeyboardEvent('keydown', {
+            key: 'ArrowRight',
+            bubbles: true,
+            cancelable: true
+          })
+      },
+      {
+        input: 'Ctrl+wheel',
+        event: () =>
+          Object.defineProperty(
+            new WheelEvent('wheel', {
+              deltaY: 120,
+              bubbles: true,
+              cancelable: true
+            }),
+            'ctrlKey',
+            { value: true }
+          )
+      }
+    ])('leaves $input to the dialog', async ({ event }) => {
+      mediaRef.value = [makeAsset('a1'), makeAsset('a2')]
+      allOutputsFn.mockReturnValue([makeResult('out.png')])
+      Object.assign(useAppModeStore(), { hasOutputs: true })
+
+      mountComponent()
+      await nextTick()
+      useLinearOutputStore().selectedId = 'history:a1:0'
+      vi.clearAllMocks()
+      await nextTick()
+
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', 'dialog')
+      dialog.setAttribute('aria-modal', 'true')
+      document.body.appendChild(dialog)
+      onTestFinished(() => dialog.remove())
+
+      const dispatched = event()
+      dialog.dispatchEvent(dispatched)
+      await nextTick()
+
+      expect(useLinearOutputStore().select).not.toHaveBeenCalled()
+      expect(dispatched.defaultPrevented).toBe(false)
     })
   })
 })
